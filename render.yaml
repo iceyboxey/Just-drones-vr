@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: just-drones
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /healthz
+    autoDeployTrigger: commit
