@@ -1490,14 +1490,18 @@ var Instance = class {
       this.park(p);
       car.enter();
       p.car = car;
-      p.carAck = 0;
-    } else if (m.t === "wheel" && numbers([m.n, m.dt, m.th, m.st], 4, 1e9)) {
-      if (!p.car?.alive) return;
-      const dt = Math.min(Math.max(m.dt, 0), 1 / 20, p.inputTime);
-      p.inputTime -= dt;
-      p.car.drive(dt, Math.max(-1, Math.min(1, m.th)), Math.max(-1, Math.min(1, m.st)));
-      p.score += this.actors.ram(p.car);
-      p.carAck = m.n;
+      p.carAt = performance.now();
+    } else if (m.t === "wheel" && numbers([m.x, m.z, m.h, m.v], 4, 1e4)) {
+      const car = p.car;
+      if (!car?.alive || Math.abs(m.x) > 60 || Math.abs(m.z) > 60) return;
+      const now2 = performance.now(), reach = Math.min(15, 2 + 12 * (now2 - p.carAt) / 1e3);
+      if (Math.hypot(m.x - car.pos.x, m.z - car.pos.z) > reach) return;
+      p.carAt = now2;
+      car.pos.set(m.x, 0.42, m.z);
+      car.heading = m.h;
+      car.speed = Math.max(-4, Math.min(9, m.v));
+      car.place();
+      p.score += this.actors.ram(car);
     } else if (m.t === "park") {
       this.park(p);
     }
@@ -1753,7 +1757,7 @@ function tick() {
         if (ticks % SEND_EVERY) continue;
         const world = instance.snapshot();
         for (const p of instance.players) {
-          send(p, { ...world, slot: p.slot, score: p.score, car: p.car ? instance.map.cars.indexOf(p.car) : -1, ack: p.carAck ?? 0 });
+          send(p, { ...world, slot: p.slot, score: p.score, car: p.car ? instance.map.cars.indexOf(p.car) : -1 });
           for (const o of instance.players) if (o !== p && o.state) send(p, { t: "p", id: o.id, s: { ...o.state, s: o.look } });
         }
       } catch (e) {
